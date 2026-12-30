@@ -61,8 +61,8 @@ object XiaomiFocus {
                 "business" to "dsh_live_${c.kind.wire}",
                 "updatable" to true,
                 "enableFloat" to false,
-                "ticker" to "$word · $title",
-                "aodTitle" to word,
+                "ticker" to "\u200B",
+                "aodTitle" to "\u200B",
                 "param_island" to mapOf(
                     "islandProperty" to 1,
                     "bigIslandArea" to mapOf(
@@ -77,7 +77,7 @@ object XiaomiFocus {
                     ),
                     "smallIslandArea" to mapOf("picInfo" to pic),
                 ),
-                "baseInfo" to mapOf("type" to 2, "title" to title, "content" to text),
+                "baseInfo" to mapOf("type" to 2, "title" to "\u200B", "content" to "\u200B"),
             ),
         )
     }

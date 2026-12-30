@@ -295,24 +295,18 @@ object LiveActivity {
         val nm = nm(ctx)
         ensureChannel(ctx, nm)
         val color = ThemeAccent.notificationColor(ctx)
-        // Phone control shows the app DSH works in; otherwise the pet doing what the activity says.
-        val picture = c.iconApp?.let { app -> phoneIcon?.takeIf { it.first == app }?.second } ?: c.packId?.let { portraitOf(ctx, it, c.mood) }
         val builder = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_dsh)
             .setColor(color)
-            .setContentTitle(PhoneNotificationMarker.label(c.title))
-            .setContentText(c.text.ifEmpty { null })
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(if (c.busy) Notification.CATEGORY_PROGRESS else Notification.CATEGORY_STATUS)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicVersion(ctx, c, color))
+            .setPublicVersion(publicVersion(ctx, color))
             .setContentIntent(openIntent(ctx, c))
             .setTimeoutAfter(if (c.ending) ENDING_TIMEOUT_MS else TIMEOUT_MS)
             .addExtras(Bundle().apply { putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true) })
-        val since = c.sinceMs
-        if (since != null && !c.ending) builder.setWhen(since).setShowWhen(true).setUsesChronometer(true) else builder.setShowWhen(false)
-        picture?.let(builder::setLargeIcon)
+            .setShowWhen(false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
             builder.setStyle(
                 if (c.busy) {
@@ -320,47 +314,29 @@ object LiveActivity {
                         .setProgressSegments(listOf(Notification.ProgressStyle.Segment(1).setColor(color)))
                         .setProgressIndeterminate(true)
                 } else {
-                    Notification.BigTextStyle().bigText(c.text)
+                    Notification.BigTextStyle().bigText("\u200B")
                 },
             )
-            // An explicitly empty short critical text forces an icon-only island chip; leaving
-            // it unset (null) makes the system fall back to the notification title. The title
-            // and the line stay in the shade and on the lock screen.
-            builder.setShortCriticalText("")
+            // Nothing to draw but the icon: no title, no text, no clock, and a zero-width
+            // short critical text so no OEM falls back to the title or time in its island.
+            builder.setShortCriticalText("\u200B")
         } else if (c.busy) {
             builder.setProgress(0, 0, true)
         } else {
-            builder.setStyle(Notification.BigTextStyle().bigText(c.text))
+            builder.setStyle(Notification.BigTextStyle().bigText("\u200B"))
         }
-        if (c.kind == LiveContent.Kind.PHONE && c.phoneTaskId != null) {
-            // 暂停 / 继续 first, as on the floating bar; 停止 after it.
-            val pause = PendingIntent.getService(
-                ctx, ID + 1, DshService.phonePauseIntent(ctx, c.phoneTaskId, !c.phonePaused),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            val pauseLabel = AppStrings.get(ctx, if (c.phonePaused) R.string.live_phone_resume else R.string.live_phone_pause)
-            builder.addAction(Notification.Action.Builder(null, PhoneNotificationMarker.label(pauseLabel), pause).build())
-            val stop = PendingIntent.getService(
-                ctx, ID, DshService.phoneStopIntent(ctx, c.phoneTaskId),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            builder.addAction(Notification.Action.Builder(null, PhoneNotificationMarker.label(AppStrings.get(ctx, R.string.service_stop_phone)), stop).build())
-        }
-        val icon = picture?.let(Icon::createWithBitmap) ?: Icon.createWithResource(ctx, R.mipmap.ic_launcher)
-        XiaomiFocus.apply(ctx, builder, c, icon)
+        XiaomiFocus.apply(ctx, builder, c, Icon.createWithResource(ctx, R.mipmap.ic_launcher))
         nm.notify(ID, builder.build())
     }
 
-    /** The lock screen's version when it hides sensitive content: no title, no line. */
-    private fun publicVersion(ctx: Context, c: LiveContent, color: Int): Notification {
+    /** The lock screen's version: a bare icon too, no text to show anywhere. */
+    private fun publicVersion(ctx: Context, color: Int): Notification {
         val builder = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_dsh)
             .setColor(color)
-            .setContentTitle(PhoneNotificationMarker.label(AppStrings.APP_NAME))
-            .setContentText(c.publicText)
             .setOngoing(true)
-        // Same icon-only island as the main post: empty rather than unset, or the title shows.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) builder.setShortCriticalText("")
+            .setShowWhen(false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) builder.setShortCriticalText("\u200B")
         return builder.build()
     }
 

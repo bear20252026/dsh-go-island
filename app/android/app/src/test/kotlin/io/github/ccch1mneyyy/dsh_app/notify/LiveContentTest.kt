@@ -90,8 +90,8 @@ class LiveContentTest {
         val text = big["textInfo"] as Map<*, *>
         assertEquals("\u200B", text["title"])
         val base = v2["baseInfo"] as Map<*, *>
-        assertEquals("修一下登录页", base["title"])
-        assertEquals("运行：git push", base["content"])
+        assertEquals("\u200B", base["title"])
+        assertEquals("\u200B", base["content"])
     }
 
     @Test fun xiaomiFocusTemplateStaysWithinItsCap() {
