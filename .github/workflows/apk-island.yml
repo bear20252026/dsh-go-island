@@ -1,0 +1,101 @@
+# Builds the personal side-by-side APK: package ...dsh_app.island, named
+# 「DSH Go 灵动岛」, installable next to the released app.
+#
+# The runtime bundle is not rebuilt here: the official arm64 APK of the same
+# release already ships it (assets/runtime + its jniLibs), so this job unpacks
+# that one and lets build-apk.sh package it. Rebuilding it needs a warm cache of
+# pinned Termux/Ubuntu/pnpm artefacts that rotate off their mirrors, and a
+# self-hosted runner; the shipped bundle is byte-for-byte what a release carries.
+#
+# Signed with the debug key and shipped without the licensed companion pack
+# (--no-companion), so no secrets are needed.
+name: Island APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TZ: Asia/Shanghai
+  # The release whose runtime bundle is reused; keep it on the app's version.
+  RUNTIME_SOURCE_APK: https://github.com/ccch1mneyyy/dsh-Go/releases/download/v1.9.2/dsh-go-1.9.2-arm64.apk
+
+jobs:
+  apk:
+    name: Build the island APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Flutter 3.47.7
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+
+      - name: Android SDK licenses and packages
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKM=$(ls -d "$sdk"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1 || true)
+          [ -n "$SDKM" ] || SDKM=$(find "$sdk" -type f -name sdkmanager | head -1)
+          echo "sdkmanager: $SDKM (SDK $sdk)"
+          yes | "$SDKM" --licenses > /dev/null || true
+          # AGP downloads the platform/build-tools/NDK it needs once licences are accepted.
+          "$SDKM" --install "platform-tools" "cmake;3.22.1"
+
+      - name: Stage the shipped runtime bundle
+        run: |
+          set -euo pipefail
+          curl -sSL --retry 3 -o /tmp/official.apk "$RUNTIME_SOURCE_APK"
+          python3 - <<'PY'
+          import pathlib, shutil, zipfile
+
+          apk = zipfile.ZipFile('/tmp/official.apk')
+          bundle = pathlib.Path('runtime/out/arm64-v8a')
+          assets = bundle / 'assets' / 'runtime'
+          jni = bundle / 'jniLibs' / 'arm64-v8a'
+          tawc = pathlib.Path('runtime/out-tawcroot/jniLibs/arm64-v8a')
+          for d in (assets, jni, tawc):
+              d.mkdir(parents=True, exist_ok=True)
+
+          for name in apk.namelist():
+              if name.startswith('assets/runtime/'):
+                  target = assets / name[len('assets/runtime/'):]
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with apk.open(name) as src, target.open('wb') as dst:
+                      shutil.copyfileobj(src, dst, 1024 * 1024)
+
+          libs = {
+              'libproot.so': jni,
+              'libproot-loader.so': jni,
+              'libtalloc.so': jni,
+              'libandroid-shmem.so': jni,
+              'libtawcroot.so': tawc,
+          }
+          for name, dest in libs.items():
+              with apk.open(f'lib/arm64-v8a/{name}') as src, (dest / name).open('wb') as dst:
+                  shutil.copyfileobj(src, dst, 1024 * 1024)
+          print('staged:', sorted(p.name for p in assets.iterdir()), sorted(p.name for p in jni.iterdir()))
+          PY
+          python3 -I tooling/check_runtime_bundle.py arm64
+
+      - name: Build the island APK
+        run: tooling/build-apk.sh --release --island --no-companion -f arm64
+
+      - name: Keep the APK as a run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-go-island-apk
+          path: app/build/app/outputs/flutter-apk/app-arm64-release.apk
+          if-no-files-found: error
