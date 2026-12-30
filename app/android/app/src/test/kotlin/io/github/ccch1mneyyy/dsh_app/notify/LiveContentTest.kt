@@ -86,8 +86,9 @@ class LiveContentTest {
         val island = v2["param_island"] as Map<String, Any?>
         val big = (island["bigIslandArea"] as Map<*, *>)["imageTextInfoLeft"] as Map<*, *>
         assertEquals(XiaomiFocus.PIC_ICON, (big["picInfo"] as Map<*, *>)["pic"])
-        // The island's A area is the picture alone: no words ride along with it.
-        assertNull(big["textInfo"])
+        // The island's A area is the picture alone: its textInfo title is zero-width.
+        val text = big["textInfo"] as Map<*, *>
+        assertEquals("\u200B", text["title"])
         val base = v2["baseInfo"] as Map<*, *>
         assertEquals("修一下登录页", base["title"])
         assertEquals("运行：git push", base["content"])

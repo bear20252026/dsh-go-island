@@ -66,10 +66,13 @@ object XiaomiFocus {
                 "param_island" to mapOf(
                     "islandProperty" to 1,
                     "bigIslandArea" to mapOf(
-                        // The picture alone: the island's A area shows no words.
+                        // The picture alone: the island's A area shows no visible words. Keep the
+                        // textInfo block (a zero-width space) so SystemUI still accepts the template
+                        // instead of falling back to the notification title in the island.
                         "imageTextInfoLeft" to mapOf(
                             "type" to 1,
                             "picInfo" to pic,
+                            "textInfo" to mapOf("title" to "\u200B"),
                         ),
                     ),
                     "smallIslandArea" to mapOf("picInfo" to pic),

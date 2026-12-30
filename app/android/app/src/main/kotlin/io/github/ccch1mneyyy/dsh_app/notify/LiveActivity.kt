@@ -323,8 +323,10 @@ object LiveActivity {
                     Notification.BigTextStyle().bigText(c.text)
                 },
             )
-            // Deliberately no `setShortCriticalText`: the island shows the icon alone, no words
-            // beside it. The title and the line stay in the shade and on the lock screen.
+            // An explicitly empty short critical text forces an icon-only island chip; leaving
+            // it unset (null) makes the system fall back to the notification title. The title
+            // and the line stay in the shade and on the lock screen.
+            builder.setShortCriticalText("")
         } else if (c.busy) {
             builder.setProgress(0, 0, true)
         } else {
@@ -357,7 +359,8 @@ object LiveActivity {
             .setContentTitle(PhoneNotificationMarker.label(AppStrings.APP_NAME))
             .setContentText(c.publicText)
             .setOngoing(true)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) c.chipWords?.let(builder::setShortCriticalText)
+        // Same icon-only island as the main post: empty rather than unset, or the title shows.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) builder.setShortCriticalText("")
         return builder.build()
     }
 
